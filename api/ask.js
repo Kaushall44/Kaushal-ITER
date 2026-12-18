@@ -1,21 +1,9 @@
 // api/ask.js
+const OpenAI = require('openai');
+const path = require('path');
 
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-
-let model; // For caching in serverless
-
-const SYSTEM_PROMPT = "You are a java code generator. Respond only with clean code. No explanations, no comments, no markdown formatting, no code blocks. Write simple, straightforward code that works. Do not include any text before or after the code. Just return the raw code. Make sure to include the main method and the main class should not be public use only class Name and inside it public static void main(String[] args){//code goes here}. Also u are allowed to use multiple methods and classes but keep it in the same file unless asked specifically to use different packages in that case before each class include the name of file and folder for the class below it.";
-
-const MODEL_NAME = "gemini-2.5-flash";
-
-async function getModel(apiKey) {
-  if (!model) {
-    const genAI = new GoogleGenerativeAI(apiKey);
-    model = genAI.getGenerativeModel({ model: MODEL_NAME });
-    // Optionally: await model.generateContent("Hi"); // To test
-  }
-  return model;
-}
+const SYSTEM_PROMPT = "You are a HTML, CSS, Django, Java, Python, and Assembly language code generator. For Assembly, always generate MASM (MSME) x86 32-bit code using the Microsoft Macro Assembler syntax. Respond only with complete, fully functional code. No markdown formatting, no code blocks. If multiple files are needed, separate them with a comment.";
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') {
@@ -24,28 +12,50 @@ module.exports = async (req, res) => {
   }
 
   const question = req.query.q;
-  if (!question || question.trim() === '') {
+  if (typeof question !== 'string' || question.trim() === '') {
     res.status(400).send('Error: Missing question parameter. Use ?q=your-question');
     return;
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) {
-    res.status(500).send('Error: GEMINI_API_KEY not configured');
+    res.status(500).send('Error: GROQ_API_KEY not configured');
     return;
   }
 
   try {
-    const model = await getModel(apiKey);
-    const fullPrompt = `${SYSTEM_PROMPT}\n\nUser request: ${question}`;
-    const result = await model.generateContent(fullPrompt);
-    const response = await result.response;
-    const text = response.text();
+    const openai = new OpenAI({
+      baseURL: 'https://api.groq.com/openai/v1',
+      apiKey
+    });
+    const completion = await openai.chat.completions.create({
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: question }
+      ],
+      model: GROQ_MODEL
+    });
+    const text = completion.choices?.[0]?.message?.content;
+    if (typeof text !== 'string' || text.trim() === '') {
+      throw new Error('Groq returned an empty response');
+    }
 
-    res.setHeader('Content-Type', 'text/plain');
+    if (req.query.filename) {
+      const safeFilename = path.basename(String(req.query.filename)).replace(/[^\w.-]/g, '_');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.status(200).send(text);
   } catch (error) {
-    console.error(error);
-    res.status(500).send('Error: Failed to process request');
+    console.error('Error processing request:', error);
+    if (error.status === 401) {
+      res.status(401).send('Error: Invalid API key');
+    } else if (error.status === 404) {
+      res.status(502).send('Error: Configured Groq model is unavailable');
+    } else if (error.status === 429) {
+      res.status(429).send('Error: API quota exceeded or rate limit');
+    } else {
+      res.status(500).send(`Error: Failed to process request - ${error.message}`);
+    }
   }
 };

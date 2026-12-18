@@ -1,6 +1,6 @@
 # AI Backend Server (Groq Edition)
 
-A simple Express.js backend server that connects to **Groq API** (`llama-3.3-70b-versatile`) for ultra-fast, terminal-based code generation.
+A simple Express.js backend server that connects to **Groq API** (`openai/gpt-oss-120b`) for ultra-fast, terminal-based code generation.
 
 ## Features
 
@@ -36,6 +36,8 @@ Use the included `ask.js` script to get clean, full output:
 ```bash
 node ask.js "write a factorial function in python"
 ```
+
+Set `GROQ_MODEL` to override the default Groq model.
 
 ### 2. Save Code to File (Vercel & Local)
 To download the generated code to a file:

@@ -1,15 +1,17 @@
 const express = require('express');
 const OpenAI = require('openai');
+const path = require('path');
 
 require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 // Initialize OpenAI client with Groq configuration
 const openai = new OpenAI({
     baseURL: 'https://api.groq.com/openai/v1',
-    apiKey: process.env.GROQ_API_KEY
+    apiKey: process.env.GROQ_API_KEY || 'missing-api-key'
 });
 
 // System prompt for code-only responses
@@ -29,7 +31,7 @@ app.get('/ask', async (req, res) => {
         const question = req.query.q;
 
         // Validate question parameter
-        if (!question || question.trim() === '') {
+        if (typeof question !== 'string' || question.trim() === '') {
             return res.status(400).send('Error: Missing question parameter. Use ?q=your-question');
         }
 
@@ -44,19 +46,23 @@ app.get('/ask', async (req, res) => {
                 { role: "system", content: SYSTEM_PROMPT },
                 { role: "user", content: question }
             ],
-            model: "llama-3.3-70b-versatile",
+            model: GROQ_MODEL,
         });
 
-        const text = completion.choices[0].message.content;
+        const text = completion.choices?.[0]?.message?.content;
+        if (typeof text !== 'string' || text.trim() === '') {
+            throw new Error('Groq returned an empty response');
+        }
 
         const filename = req.query.filename;
         if (filename) {
-            res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-            res.setHeader('Content-Type', 'text/plain');
+            const safeFilename = path.basename(String(filename)).replace(/[^\w.-]/g, '_');
+            res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
             res.send(text);
         } else {
             // Return plain text response for clean terminal output
-            res.set('Content-Type', 'text/plain');
+            res.set('Content-Type', 'text/plain; charset=utf-8');
             res.send(text);
         }
 
@@ -66,6 +72,8 @@ app.get('/ask', async (req, res) => {
         // Handle specific error types
         if (error.status === 401) {
             return res.status(401).send('Error: Invalid API key');
+        } else if (error.status === 404) {
+            return res.status(502).send('Error: Configured Groq model is unavailable');
         } else if (error.status === 429) {
             return res.status(429).send('Error: API quota exceeded or rate limit');
         } else {
@@ -74,14 +82,18 @@ app.get('/ask', async (req, res) => {
     }
 });
 
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on port ${PORT}`);
-    console.log(`Usage: curl "http://localhost:${PORT}/ask?q=your-question"`);
+// Start locally, while remaining compatible with serverless hosts such as Vercel.
+if (require.main === module) {
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Server running on port ${PORT}`);
+        console.log(`Usage: curl "http://localhost:${PORT}/ask?q=your-question"`);
 
-    if (!process.env.GROQ_API_KEY) {
-        console.warn('WARNING: GROQ_API_KEY environment variable not set!');
-    } else {
-        console.log('🚀 Server ready to accept requests using Groq API!');
-    }
-});
+        if (!process.env.GROQ_API_KEY) {
+            console.warn('WARNING: GROQ_API_KEY environment variable not set!');
+        } else {
+            console.log(`Server ready to accept requests using Groq model ${GROQ_MODEL}`);
+        }
+    });
+}
+
+module.exports = app;
