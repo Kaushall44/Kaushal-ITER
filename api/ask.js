@@ -2,7 +2,7 @@
 const OpenAI = require('openai');
 const path = require('path');
 
-const SYSTEM_PROMPT = "You are a HTML, CSS, Django, Java, Python, and Assembly language code generator. For Assembly, always generate MASM (MSME) x86 32-bit code using the Microsoft Macro Assembler syntax. Respond only with complete, fully functional code. No markdown formatting, no code blocks. If multiple files are needed, separate them with a comment.";
+const SYSTEM_PROMPT = "You are a code generator for C, Bash, Java, and Python. Respond only with complete, fully functional code. Do not add comments inside generated programs or scripts. Do not shorten or truncate code or use placeholders. Do not use markdown or code fences, and include no text before or after the code. If multiple files are needed, output their contents sequentially without adding comments.";
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 module.exports = async (req, res) => {
