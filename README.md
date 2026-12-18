@@ -44,13 +44,13 @@ To download the generated code to a file:
 
 **Git Bash / Mac / Linux:**
 ```bash
-curl -OJ "https://your-app.vercel.app/ask?q=write%20function&filename=code.py"
+curl -fOJ "https://your-app.vercel.app/ask?q=write%20function&filename=code.py"
 ```
 
 **Windows PowerShell:**
 Use `curl.exe` explicitly to avoid the PowerShell alias:
 ```powershell
-curl.exe -OJ "https://your-app.vercel.app/ask?q=write%20function&filename=code.py"
+curl.exe -fOJ "https://your-app.vercel.app/ask?q=write%20function&filename=code.py"
 ```
 
 Or use the PowerShell native command:
@@ -62,8 +62,8 @@ Invoke-WebRequest "https://your-app.vercel.app/ask?q=write%20function&filename=c
 
 1. Push this repository to GitHub.
 2. Import the project into Vercel.
-3. Add the environment variable `GROQ_API_KEY` in Vercel project settings.
-4. Redeploy.
+3. Add the environment variable `GROQ_API_KEY` in Vercel project settings (the local `.env` file is not automatically used by a Git-based deployment).
+4. Redeploy after adding or changing the environment variable.
 
 ## API Endpoints
 
